@@ -36,6 +36,10 @@ class VeoliaAuthError(VeoliaError):
     pass
 
 
+class VeoliaUnavailableError(VeoliaError):
+    """Veolia refuses the request as unprocessable, e.g. a month outside its daily history."""
+
+
 @dataclass(frozen=True)
 class Account:
     id_abonnement: str
@@ -146,6 +150,8 @@ class VeoliaClient:
                         )
                     elif resp.status == 429 or resp.status >= 500:
                         last_error = VeoliaError(f"{path} : HTTP {resp.status}")
+                    elif resp.status == 422:
+                        raise VeoliaUnavailableError(f"{path} : HTTP {resp.status}")
                     else:
                         raise VeoliaError(f"{path} : HTTP {resp.status}")
             except (aiohttp.ClientError, TimeoutError, ValueError) as err:
@@ -193,9 +199,14 @@ class VeoliaClient:
 
     async def async_get_daily(self, year: int, month: int) -> list[DailyReading]:
         account = await self.async_get_account()
-        rows = await self._get(
-            f"/consommations/{account.id_abonnement}/journalieres", self._params(year, month)
-        )
+        # Veolia keeps about two years of daily readings, so a first import from an older
+        # subscription start meets months it refuses with a 422.
+        try:
+            rows = await self._get(
+                f"/consommations/{account.id_abonnement}/journalieres", self._params(year, month)
+            )
+        except VeoliaUnavailableError:
+            return []
         readings = []
         for row in rows or []:
             try:
