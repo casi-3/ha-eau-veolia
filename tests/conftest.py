@@ -6,7 +6,6 @@ import types
 PACKAGE = "custom_components.eau_veolia"
 ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "eau_veolia"
 
-# Load the API without the integration's __init__, which needs Home Assistant.
 for name, path in (("custom_components", ROOT.parent), (PACKAGE, ROOT)):
     module = types.ModuleType(name)
     module.__path__ = [str(path)]
